@@ -1,0 +1,22 @@
+CREATE TABLE IF NOT EXISTS reserva (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    huesped_id BIGINT NOT NULL,
+    habitacion_id BIGINT NOT NULL,
+    fecha_entrada DATE NOT NULL,
+    fecha_salida DATE NOT NULL,
+    numero_huespedes INT NOT NULL,
+    estado VARCHAR(20) NOT NULL,
+    total_mxn DECIMAL(12,2) NOT NULL,
+    folio_pago VARCHAR(100) NULL,
+    moneda_pagada VARCHAR(3) NULL,
+    monto_pagado DECIMAL(12,2) NULL,
+    folio_factura VARCHAR(100) NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT fk_reserva_huesped FOREIGN KEY (huesped_id) REFERENCES huesped (id),
+    CONSTRAINT fk_reserva_habitacion FOREIGN KEY (habitacion_id) REFERENCES habitacion (id),
+    CONSTRAINT chk_reserva_fechas CHECK (fecha_salida > fecha_entrada),
+    CONSTRAINT chk_reserva_numero_huespedes CHECK (numero_huespedes > 0),
+    CONSTRAINT chk_reserva_estado CHECK (estado IN ('PENDIENTE', 'CANCELADA')),
+    CONSTRAINT chk_reserva_total CHECK (total_mxn >= 0),
+    INDEX idx_reserva_habitacion_fechas (habitacion_id, estado, fecha_entrada, fecha_salida)
+);
