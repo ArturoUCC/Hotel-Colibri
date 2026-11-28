@@ -1,4 +1,4 @@
-package mx.hotelcolibri.api.entities;
+package mx.hotelcolibri.api.models;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;

@@ -1,6 +1,6 @@
 package mx.hotelcolibri.api.dto;
 
-import mx.hotelcolibri.api.entities.Huesped;
+import mx.hotelcolibri.api.models.Huesped;
 
 public record HuespedResponse(Long id, String nombre, String correo, String telefono) {
 

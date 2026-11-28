@@ -3,14 +3,13 @@ package mx.hotelcolibri.api.reservas;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-import mx.hotelcolibri.api.controllers.DisponibilidadController;
 import mx.hotelcolibri.api.controllers.HuespedController;
 import mx.hotelcolibri.api.controllers.ReservaController;
 import mx.hotelcolibri.api.dto.HuespedResponse;
 import mx.hotelcolibri.api.dto.ReservaResponse;
-import mx.hotelcolibri.api.entities.EstadoReserva;
 import mx.hotelcolibri.api.errors.ReservaApiException;
 import mx.hotelcolibri.api.errors.ReservaRestExceptionHandler;
+import mx.hotelcolibri.api.models.EstadoReserva;
 import mx.hotelcolibri.api.services.HuespedService;
 import mx.hotelcolibri.api.services.ReservaService;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,7 +43,7 @@ class ReservaControllerTest {
         LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
         validator.afterPropertiesSet();
         mvc = MockMvcBuilders.standaloneSetup(new ReservaController(reservas),
-                        new DisponibilidadController(reservas), new HuespedController(huespedes))
+                        new HuespedController(huespedes))
                 .setControllerAdvice(new ReservaRestExceptionHandler())
                 .setValidator(validator)
                 .build();
@@ -87,13 +86,6 @@ class ReservaControllerTest {
     void camposObligatoriosDevuelven400() throws Exception {
         mvc.perform(post("/api/v1/reservas").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"habitacionId\":102,\"fechaEntrada\":\"2026-12-01\",\"fechaSalida\":\"2026-12-04\",\"numeroHuespedes\":2}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
-    }
-
-    @Test
-    void cotizacionRequiereMoneda() throws Exception {
-        mvc.perform(get("/api/v1/reservas/12/cotizacion"))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
     }

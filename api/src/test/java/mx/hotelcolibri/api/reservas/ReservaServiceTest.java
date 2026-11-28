@@ -5,21 +5,18 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.List;
 import java.util.Optional;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
-import mx.hotelcolibri.api.clients.DivisasSoapClient;
-import mx.hotelcolibri.api.dto.CotizacionResponse;
 import mx.hotelcolibri.api.dto.ReservaRequest;
 import mx.hotelcolibri.api.dto.ReservaResponse;
-import mx.hotelcolibri.api.entities.EstadoReserva;
-import mx.hotelcolibri.api.entities.Habitacion;
-import mx.hotelcolibri.api.entities.Huesped;
-import mx.hotelcolibri.api.entities.Reserva;
-import mx.hotelcolibri.api.entities.TipoHabitacion;
 import mx.hotelcolibri.api.errors.ReservaApiException;
+import mx.hotelcolibri.api.models.EstadoReserva;
+import mx.hotelcolibri.api.models.Habitacion;
+import mx.hotelcolibri.api.models.Huesped;
+import mx.hotelcolibri.api.models.Reserva;
+import mx.hotelcolibri.api.models.TipoHabitacion;
 import mx.hotelcolibri.api.repositories.HuespedRepository;
 import mx.hotelcolibri.api.repositories.ReservaRepository;
 import mx.hotelcolibri.api.services.ReservaService;
@@ -27,11 +24,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.ws.client.WebServiceIOException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -47,7 +42,6 @@ class ReservaServiceTest {
     private ReservaRepository reservas;
     private HuespedRepository huespedes;
     private EntityManager entityManager;
-    private DivisasSoapClient divisas;
     private ReservaService service;
     private Habitacion habitacion;
     private Huesped huesped;
@@ -57,10 +51,9 @@ class ReservaServiceTest {
         reservas = mock(ReservaRepository.class);
         huespedes = mock(HuespedRepository.class);
         entityManager = mock(EntityManager.class);
-        divisas = mock(DivisasSoapClient.class);
         Clock clock = Clock.fixed(Instant.parse("2026-11-27T12:00:00Z"),
                 ZoneId.of("America/Mexico_City"));
-        service = new ReservaService(reservas, huespedes, entityManager, divisas, clock);
+        service = new ReservaService(reservas, huespedes, entityManager, clock);
 
         habitacion = new Habitacion();
         ReflectionTestUtils.setField(habitacion, "id", 102L);
@@ -138,41 +131,9 @@ class ReservaServiceTest {
     }
 
     @Test
-    void consultarDisponibilidadUsaFechasYCapacidad() {
-        when(reservas.encontrarHabitacionesDisponibles(ENTRADA, SALIDA, 2,
-                EstadoReserva.CANCELADA)).thenReturn(List.of(habitacion));
-        var disponibles = service.disponibles(ENTRADA, SALIDA, 2);
-        assertEquals(1, disponibles.size());
-        assertEquals("102", disponibles.get(0).numero());
-        assertTrue(disponibles.get(0).activa());
-    }
-
-    @Test
-    void cotizaTotalAlmacenadoMedianteSoap() {
-        Reserva reserva = reservaGuardada();
-        when(reservas.findById(1L)).thenReturn(Optional.of(reserva));
-        when(divisas.convertir(new BigDecimal("5400.00"), "MXN", "USD"))
-                .thenReturn(new BigDecimal("300.00"));
-        CotizacionResponse quote = service.cotizar(1L, "USD");
-        assertEquals(new BigDecimal("5400.00"), quote.totalOriginal());
-        assertEquals(new BigDecimal("300.00"), quote.montoConvertido());
-        assertEquals("MXN", quote.monedaOriginal());
-        assertEquals("USD", quote.monedaSolicitada());
-        verify(divisas).convertir(new BigDecimal("5400.00"), "MXN", "USD");
-    }
-
-    @Test
     void reservaInexistenteDevuelve404() {
         when(reservas.findById(99L)).thenReturn(Optional.empty());
         assertStatus(HttpStatus.NOT_FOUND, () -> service.consultar(99L));
-    }
-
-    @Test
-    void falloDeComunicacionSoapDevuelve502() {
-        when(reservas.findById(1L)).thenReturn(Optional.of(reservaGuardada()));
-        when(divisas.convertir(any(), any(), any()))
-                .thenThrow(new WebServiceIOException("connection refused"));
-        assertStatus(HttpStatus.BAD_GATEWAY, () -> service.cotizar(1L, "USD"));
     }
 
     private void prepararGuardado() {
@@ -188,19 +149,6 @@ class ReservaServiceTest {
 
     private ReservaRequest solicitud(LocalDate entrada, LocalDate salida, int cantidad) {
         return new ReservaRequest(7L, 102L, entrada, salida, cantidad);
-    }
-
-    private Reserva reservaGuardada() {
-        Reserva reserva = new Reserva();
-        ReflectionTestUtils.setField(reserva, "id", 1L);
-        reserva.setHuesped(huesped);
-        reserva.setHabitacion(habitacion);
-        reserva.setFechaEntrada(ENTRADA);
-        reserva.setFechaSalida(SALIDA);
-        reserva.setNumeroHuespedes(2);
-        reserva.setEstado(EstadoReserva.PENDIENTE);
-        reserva.setTotalMxn(new BigDecimal("5400.00"));
-        return reserva;
     }
 
     private void assertStatus(HttpStatus status, Runnable call) {

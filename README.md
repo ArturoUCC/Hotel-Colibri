@@ -30,7 +30,10 @@ Los errores de validación usan HTTP 400, una habitación inexistente usa 404 y 
 Los scripts `api/src/main/resources/db/schema_habitaciones.sql` y
 `api/src/main/resources/db/seed_habitaciones.sql` se ejecutan manualmente, en ese orden.
 
-## Huéspedes, reservas y cotización
+## Huéspedes y reservas del prototipo
+
+El alcance actualizado y las instrucciones de prueba están en
+[`docs/Estado_Prototipo_40_50.md`](docs/Estado_Prototipo_40_50.md).
 
 Los scripts nuevos se revisan y ejecutan manualmente en este orden, después de crear
 la tabla `habitacion`:
@@ -45,8 +48,8 @@ la tabla `habitacion`:
 | POST | `/api/v1/reservas` | Crear reserva (201 y `Location`) |
 | GET | `/api/v1/reservas` | Listar reservas |
 | GET | `/api/v1/reservas/{id}` | Consultar reserva |
-| GET | `/api/v1/habitaciones/disponibles?entrada=2027-01-10&salida=2027-01-13&huespedes=2` | Consultar habitaciones disponibles |
-| GET | `/api/v1/reservas/{id}/cotizacion?moneda=USD` | Cotizar el total guardado mediante SOAP Divisas |
+| GET | `/api/v1/divisas` | Listar monedas desde SOAP Divisas |
+| GET | `/api/v1/divisas/convertir?monto=5400&origen=MXN&destino=USD` | Convertir monto mediante SOAP Divisas |
 
 Registrar un huésped (`POST /api/v1/huespedes`):
 
@@ -62,11 +65,11 @@ de la habitación 102; ajusta las fechas para que sean futuras:
 ```
 
 Si la habitación 102 cuesta 1800.00 MXN por noche, tres noches generan un
-`totalMxn` de 5400.00. La cotización con `moneda=USD` usa el cliente SOAP y,
+`totalMxn` de 5400.00. La conversión directa de divisas sigue disponible y,
 con las tasas de prueba actuales, devuelve un `montoConvertido` de 300.00:
 
 ```json
-{"totalOriginal":5400.00,"monedaOriginal":"MXN","montoConvertido":300.00,"monedaSolicitada":"USD"}
+{"montoOriginal":5400.00,"monedaOrigen":"MXN","monedaDestino":"USD","montoConvertido":300.00}
 ```
 
 El servidor calcula el total; el cuerpo de creación no incluye precio ni total,
@@ -78,10 +81,11 @@ empezar el día de salida de otra. Las `CANCELADA` no bloquean fechas. Al crear 
 reserva, el servidor bloquea la fila de la habitación durante la comprobación para
 evitar duplicaciones por solicitudes simultáneas.
 
-Los errores usan `ProblemDetail`: 400 para datos o moneda inválidos, 404 para IDs
+Los errores previstos usan `ProblemDetail`: 400 para datos o moneda inválidos, 404 para IDs
 inexistentes, 409 para fechas ocupadas y 422 para capacidad excedida o habitación
-inactiva. Un fallo de comunicación con SOAP devuelve 502. Este avance no incluye
-operaciones de pago, facturación ni cancelación de reservas.
+inactiva. Un SOAP Fault desconocido devuelve 502. La búsqueda avanzada de
+disponibilidad y la cotización de una reserva se retiraron temporalmente. Este
+avance no incluye operaciones REST de pago, facturación ni cancelación de reservas.
 
 ## Servicio SOAP de Pagos y Facturación simulados
 

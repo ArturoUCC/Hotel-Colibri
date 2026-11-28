@@ -3,8 +3,8 @@ package mx.hotelcolibri.api.dto;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-import mx.hotelcolibri.api.entities.EstadoReserva;
-import mx.hotelcolibri.api.entities.Reserva;
+import mx.hotelcolibri.api.models.EstadoReserva;
+import mx.hotelcolibri.api.models.Reserva;
 
 public record ReservaResponse(
         Long id,

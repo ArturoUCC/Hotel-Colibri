@@ -3,8 +3,9 @@ package mx.hotelcolibri.api.repositories;
 import java.util.List;
 import java.util.Optional;
 
-import mx.hotelcolibri.api.entities.Habitacion;
 import org.springframework.data.jpa.repository.JpaRepository;
+
+import mx.hotelcolibri.api.models.Habitacion;
 
 public interface HabitacionRepository extends JpaRepository<Habitacion, Long> {
 

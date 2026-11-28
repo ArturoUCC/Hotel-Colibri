@@ -6,17 +6,17 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
-import mx.hotelcolibri.api.entities.EstadoReserva;
 import mx.hotelcolibri.api.dto.ReservaRequest;
 import mx.hotelcolibri.api.dto.ReservaResponse;
-import mx.hotelcolibri.api.entities.Habitacion;
-import mx.hotelcolibri.api.entities.Huesped;
-import mx.hotelcolibri.api.entities.Reserva;
-import mx.hotelcolibri.api.entities.TipoHabitacion;
 import mx.hotelcolibri.api.repositories.HabitacionRepository;
 import mx.hotelcolibri.api.repositories.HuespedRepository;
 import mx.hotelcolibri.api.repositories.ReservaRepository;
 import mx.hotelcolibri.api.errors.ReservaApiException;
+import mx.hotelcolibri.api.models.EstadoReserva;
+import mx.hotelcolibri.api.models.Habitacion;
+import mx.hotelcolibri.api.models.Huesped;
+import mx.hotelcolibri.api.models.Reserva;
+import mx.hotelcolibri.api.models.TipoHabitacion;
 import mx.hotelcolibri.api.services.ReservaService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -63,21 +63,6 @@ class ReservaRepositoryIntegrationTest {
                 inicio.plusDays(4), EstadoReserva.CANCELADA));
         assertFalse(reservas.existeTraslape(habitacion.getId(), inicio.plusDays(5),
                 inicio.plusDays(6), EstadoReserva.CANCELADA));
-    }
-
-    @Test
-    void disponibilidadRespetaFechasCapacidadYEstado() {
-        Habitacion habitacion = guardarHabitacion();
-        Huesped huesped = guardarHuesped();
-        LocalDate inicio = LocalDate.of(2026, 12, 1);
-        guardarReserva(habitacion, huesped, inicio, inicio.plusDays(3), EstadoReserva.PENDIENTE);
-
-        assertTrue(reservas.encontrarHabitacionesDisponibles(inicio.plusDays(1),
-                inicio.plusDays(2), 2, EstadoReserva.CANCELADA).isEmpty());
-        assertEquals(1, reservas.encontrarHabitacionesDisponibles(inicio.plusDays(3),
-                inicio.plusDays(4), 2, EstadoReserva.CANCELADA).size());
-        assertTrue(reservas.encontrarHabitacionesDisponibles(inicio.plusDays(3),
-                inicio.plusDays(4), 3, EstadoReserva.CANCELADA).isEmpty());
     }
 
     @Test

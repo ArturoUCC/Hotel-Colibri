@@ -5,20 +5,16 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
-import java.util.Locale;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
-import mx.hotelcolibri.api.clients.DivisasSoapClient;
-import mx.hotelcolibri.api.dto.CotizacionResponse;
-import mx.hotelcolibri.api.dto.HabitacionResponse;
 import mx.hotelcolibri.api.dto.ReservaRequest;
 import mx.hotelcolibri.api.dto.ReservaResponse;
-import mx.hotelcolibri.api.entities.EstadoReserva;
-import mx.hotelcolibri.api.entities.Habitacion;
-import mx.hotelcolibri.api.entities.Huesped;
-import mx.hotelcolibri.api.entities.Reserva;
 import mx.hotelcolibri.api.errors.ReservaApiException;
+import mx.hotelcolibri.api.models.EstadoReserva;
+import mx.hotelcolibri.api.models.Habitacion;
+import mx.hotelcolibri.api.models.Huesped;
+import mx.hotelcolibri.api.models.Reserva;
 import mx.hotelcolibri.api.repositories.HuespedRepository;
 import mx.hotelcolibri.api.repositories.ReservaRepository;
 import org.springframework.data.domain.Sort;
@@ -26,8 +22,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.ws.client.WebServiceClientException;
-import org.springframework.ws.soap.client.SoapFaultClientException;
 
 @Service
 public class ReservaService {
@@ -35,15 +29,13 @@ public class ReservaService {
     private final ReservaRepository reservas;
     private final HuespedRepository huespedes;
     private final EntityManager entityManager;
-    private final DivisasSoapClient divisas;
     private final Clock clock;
 
     public ReservaService(ReservaRepository reservas, HuespedRepository huespedes,
-            EntityManager entityManager, DivisasSoapClient divisas, Clock clock) {
+            EntityManager entityManager, Clock clock) {
         this.reservas = reservas;
         this.huespedes = huespedes;
         this.entityManager = entityManager;
-        this.divisas = divisas;
         this.clock = clock;
     }
 
@@ -103,34 +95,6 @@ public class ReservaService {
     @Transactional(readOnly = true)
     public ReservaResponse consultar(Long id) {
         return ReservaResponse.from(buscar(id));
-    }
-
-    @Transactional(readOnly = true)
-    public List<HabitacionResponse> disponibles(LocalDate entrada, LocalDate salida, Integer numeroHuespedes) {
-        validarFechas(entrada, salida);
-        if (numeroHuespedes == null || numeroHuespedes <= 0) {
-            throw error(HttpStatus.BAD_REQUEST, "Datos inválidos", "El número de huéspedes debe ser mayor que cero.");
-        }
-        return reservas.encontrarHabitacionesDisponibles(entrada, salida,
-                numeroHuespedes, EstadoReserva.CANCELADA).stream()
-                .map(HabitacionResponse::from).toList();
-    }
-
-    public CotizacionResponse cotizar(Long id, String moneda) {
-        if (moneda == null || moneda.isBlank()) {
-            throw error(HttpStatus.BAD_REQUEST, "Moneda obligatoria", "Indique la moneda de la cotización.");
-        }
-        Reserva reserva = buscar(id);
-        String destino = moneda.trim().toUpperCase(Locale.ROOT);
-        try {
-            BigDecimal convertido = divisas.convertir(reserva.getTotalMxn(), "MXN", destino);
-            return new CotizacionResponse(reserva.getTotalMxn(), "MXN", convertido, destino);
-        } catch (SoapFaultClientException exception) {
-            throw exception;
-        } catch (WebServiceClientException exception) {
-            throw error(HttpStatus.BAD_GATEWAY, "Servicio de divisas no disponible",
-                    "No fue posible obtener la cotización en este momento.");
-        }
     }
 
     private Reserva buscar(Long id) {

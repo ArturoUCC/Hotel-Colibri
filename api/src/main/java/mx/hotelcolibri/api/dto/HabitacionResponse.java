@@ -2,8 +2,8 @@ package mx.hotelcolibri.api.dto;
 
 import java.math.BigDecimal;
 
-import mx.hotelcolibri.api.entities.Habitacion;
-import mx.hotelcolibri.api.entities.TipoHabitacion;
+import mx.hotelcolibri.api.models.Habitacion;
+import mx.hotelcolibri.api.models.TipoHabitacion;
 
 public record HabitacionResponse(
         Long id,
