@@ -3,6 +3,7 @@
 import concurrent.futures
 import logging
 import sys
+import tempfile
 import threading
 import unittest
 from decimal import Decimal
@@ -67,13 +68,16 @@ class PagosSoapTest(unittest.TestCase):
         self.assertEqual(root.get("name"), "Pagos")
         operaciones = root.xpath("//wsdl:portType/wsdl:operation/@name", namespaces=ns)
         self.assertEqual(set(operaciones), {
-            "autorizarPago", "consultarPago", "reembolsarPago", "emitirFactura"
+            "autorizarPago", "consultarPago", "reembolsarPago", "emitirFactura",
+            "consultarPagoPorReferencia", "consultarFacturaPorPago"
         })
         parametros = {
             "autorizarPago": {"referencia", "monto", "moneda", "tokenTarjeta"},
             "consultarPago": {"folioPago"},
             "reembolsarPago": {"folioPago"},
             "emitirFactura": {"folioPago", "rfc", "razonSocial"},
+            "consultarPagoPorReferencia": {"referencia"},
+            "consultarFacturaPorPago": {"folioPago"},
         }
         for operacion, nombres in parametros.items():
             for nombre in nombres:
@@ -96,7 +100,8 @@ class PagosSoapTest(unittest.TestCase):
         )
         self.assertEqual([tipo.split(":")[-1] for tipo in tipos_monto], ["decimal"])
         self.assertEqual([tipo.split(":")[-1] for tipo in tipos_reembolso], ["boolean"])
-        for operacion in ("autorizarPago", "consultarPago", "emitirFactura"):
+        for operacion in ("autorizarPago", "consultarPago", "emitirFactura",
+                          "consultarPagoPorReferencia", "consultarFacturaPorPago"):
             tipos = root.xpath(
                 "//xsd:complexType[@name=$respuesta]/xsd:sequence/xsd:element/@type",
                 namespaces=ns, respuesta=operacion + "Response",
@@ -112,6 +117,7 @@ class PagosSoapTest(unittest.TestCase):
         folio = self.aprobar()
         self.assertEqual(folio, "PAG-000001")
         self.assertEqual(self.client.service.consultarPago(folio), "APROBADO")
+        self.assertEqual(self.client.service.consultarPagoPorReferencia("RES-1"), folio)
 
     def test_folios_secuenciales(self):
         self.assertEqual(self.aprobar("RES-1"), "PAG-000001")
@@ -165,6 +171,7 @@ class PagosSoapTest(unittest.TestCase):
             self.client.service.emitirFactura(folio, "XAXX010101000", "Hotel Prueba"),
             "FAC-000001",
         )
+        self.assertEqual(self.client.service.consultarFacturaPorPago(folio), "FAC-000001")
         self.assert_fault("Client.FacturaDuplicada", self.client.service.emitirFactura,
                           folio, "XAXX010101000", "Hotel Prueba")
 
@@ -208,6 +215,24 @@ class PagosSoapTest(unittest.TestCase):
             resultados = list(pool.map(lambda _: intentar(), range(8)))
         self.assertEqual(resultados.count("FAC-000001"), 1)
         self.assertEqual(resultados.count("Client.FacturaDuplicada"), 7)
+
+    def test_persistencia_y_recuperacion_por_referencia(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "pagos.sqlite3"
+            primero = pagos_service.AlmacenPagos(path)
+            folio = primero.autorizar("RES-42", Decimal("5400.00"), "MXN", "tok_aprobada")
+            self.assertEqual(folio, "PAG-000001")
+            segundo = pagos_service.AlmacenPagos(path)
+            self.assertEqual(segundo.consultar_referencia("RES-42"), folio)
+            self.assertEqual(segundo.consultar(folio), "APROBADO")
+            factura = segundo.facturar(folio, "XAXX010101000", "Cliente prueba")
+            tercero = pagos_service.AlmacenPagos(path)
+            self.assertEqual(tercero.consultar_factura(folio), factura)
+            self.assertTrue(tercero.reembolsar(folio))
+            cuarto = pagos_service.AlmacenPagos(path)
+            self.assertEqual(cuarto.consultar(folio), "REEMBOLSADO")
+            for instancia in (primero, segundo, tercero, cuarto):
+                instancia.cerrar()
 
 
 if __name__ == "__main__":

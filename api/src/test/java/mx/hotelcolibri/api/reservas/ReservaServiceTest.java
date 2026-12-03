@@ -6,9 +6,12 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Optional;
+import java.util.List;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
+import mx.hotelcolibri.api.clients.DivisasSoapClient;
+import mx.hotelcolibri.api.dto.CotizacionResponse;
 import mx.hotelcolibri.api.dto.ReservaRequest;
 import mx.hotelcolibri.api.dto.ReservaResponse;
 import mx.hotelcolibri.api.errors.ReservaApiException;
@@ -42,6 +45,7 @@ class ReservaServiceTest {
     private ReservaRepository reservas;
     private HuespedRepository huespedes;
     private EntityManager entityManager;
+    private DivisasSoapClient divisas;
     private ReservaService service;
     private Habitacion habitacion;
     private Huesped huesped;
@@ -51,9 +55,11 @@ class ReservaServiceTest {
         reservas = mock(ReservaRepository.class);
         huespedes = mock(HuespedRepository.class);
         entityManager = mock(EntityManager.class);
+        divisas = mock(DivisasSoapClient.class);
         Clock clock = Clock.fixed(Instant.parse("2026-11-27T12:00:00Z"),
                 ZoneId.of("America/Mexico_City"));
-        service = new ReservaService(reservas, huespedes, entityManager, clock);
+        service = new ReservaService(reservas, huespedes, entityManager, divisas, clock);
+
 
         habitacion = new Habitacion();
         ReflectionTestUtils.setField(habitacion, "id", 102L);
@@ -134,6 +140,24 @@ class ReservaServiceTest {
     void reservaInexistenteDevuelve404() {
         when(reservas.findById(99L)).thenReturn(Optional.empty());
         assertStatus(HttpStatus.NOT_FOUND, () -> service.consultar(99L));
+    }
+
+    @Test
+    void disponibilidadFiltraMedianteRepositorio() {
+        when(reservas.encontrarHabitacionesDisponibles(ENTRADA, SALIDA, 2,
+                EstadoReserva.CANCELADA)).thenReturn(List.of(habitacion));
+        assertEquals("102", service.disponibles(ENTRADA, SALIDA, 2).get(0).numero());
+    }
+
+    @Test
+    void cotizacionUsaTotalGuardadoYSoap() {
+        Reserva guardada = new Reserva();
+        guardada.setTotalMxn(new BigDecimal("5400.00"));
+        when(reservas.findById(1L)).thenReturn(Optional.of(guardada));
+        when(divisas.convertir(new BigDecimal("5400.00"), "MXN", "USD"))
+                .thenReturn(new BigDecimal("300.00"));
+        CotizacionResponse resultado = service.cotizar(1L, "USD");
+        assertEquals(new BigDecimal("300.00"), resultado.montoConvertido());
     }
 
     private void prepararGuardado() {

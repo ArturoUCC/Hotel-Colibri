@@ -1,11 +1,15 @@
 """Servicio SOAP independiente de pagos y facturación simulados.
 
-Los datos viven solo en memoria y se pierden al reiniciar el proceso.
+Los datos de producción se guardan en SQLite para sobrevivir reinicios.
 No se guardan tokens ni datos de tarjetas.
 """
 
 import re
+import json
+import os
+import sqlite3
 from decimal import Decimal as DecimalValue
+from pathlib import Path
 from threading import RLock
 from wsgiref.simple_server import make_server
 
@@ -21,13 +25,59 @@ RFC = re.compile(r"^[A-ZÑ]{3,4}[0-9]{6}[A-Z0-9]{3}$")
 class AlmacenPagos:
     """Mantiene cada cambio de estado y asignación de folio bajo un mismo bloqueo."""
 
-    def __init__(self):
+    def __init__(self, db_path=None):
         self._lock = RLock()
+        self._db = None
+        if db_path is not None:
+            self._db = sqlite3.connect(str(db_path), check_same_thread=False)
+            self._db.execute("CREATE TABLE IF NOT EXISTS estado (id INTEGER PRIMARY KEY CHECK(id=1), datos TEXT NOT NULL)")
+            self._db.commit()
         self._pagos = {}
         self._referencias = {}
         self._facturas = {}
         self._siguiente_pago = 1
         self._siguiente_factura = 1
+        self._cargar()
+
+    def _cargar(self):
+        if self._db is None:
+            return
+        row = self._db.execute("SELECT datos FROM estado WHERE id=1").fetchone()
+        if row is None:
+            return
+        data = json.loads(row[0])
+        self._pagos = data["pagos"]
+        for pago in self._pagos.values():
+            pago["monto"] = DecimalValue(pago["monto"])
+        self._referencias = data["referencias"]
+        self._facturas = data["facturas"]
+        self._siguiente_pago = data["siguiente_pago"]
+        self._siguiente_factura = data["siguiente_factura"]
+
+    def cerrar(self):
+        if self._db is not None:
+            self._db.close()
+            self._db = None
+
+    def _guardar(self):
+        if self._db is None:
+            return
+        data = {"pagos": self._pagos, "referencias": self._referencias,
+                "facturas": self._facturas, "siguiente_pago": self._siguiente_pago,
+                "siguiente_factura": self._siguiente_factura}
+        try:
+            with self._db:
+                self._db.execute("INSERT INTO estado(id,datos) VALUES(1,?) "
+                                 "ON CONFLICT(id) DO UPDATE SET datos=excluded.datos",
+                                 (json.dumps(data, default=str),))
+        except Exception:
+            self._pagos.clear()
+            self._referencias.clear()
+            self._facturas.clear()
+            self._siguiente_pago = 1
+            self._siguiente_factura = 1
+            self._cargar()
+            raise
 
     def autorizar(self, referencia, monto, moneda, token):
         if monto is None or not DecimalValue(monto).is_finite() or monto <= 0:
@@ -54,6 +104,14 @@ class AlmacenPagos:
                 "estado": "APROBADO",
             }
             self._referencias[referencia] = folio
+            self._guardar()
+            return folio
+
+    def consultar_referencia(self, referencia):
+        with self._lock:
+            folio = self._referencias.get(referencia)
+            if folio is None:
+                raise Fault("Client.PagoInexistente", "No existe pago para la referencia")
             return folio
 
     def consultar(self, folio):
@@ -71,6 +129,7 @@ class AlmacenPagos:
             if pago["estado"] == "REEMBOLSADO":
                 raise Fault("Client.PagoYaReembolsado", "El pago ya fue reembolsado")
             pago["estado"] = "REEMBOLSADO"
+            self._guardar()
             return True
 
     def facturar(self, folio, rfc, razon_social):
@@ -94,10 +153,19 @@ class AlmacenPagos:
                 "rfc": rfc,
                 "razon_social": razon_social.strip(),
             }
+            self._guardar()
             return factura
 
+    def consultar_factura(self, folio):
+        with self._lock:
+            factura = self._facturas.get(folio)
+            if factura is None:
+                raise Fault("Client.FacturaInexistente", "El pago no tiene factura")
+            return factura["folio"]
 
-almacen = AlmacenPagos()
+
+almacen = AlmacenPagos(Path(os.environ.get(
+    "HOTEL_PAGOS_DB", str(Path(__file__).with_name("pagos.sqlite3")))))
 
 
 class PagosService(ServiceBase):
@@ -115,6 +183,10 @@ class PagosService(ServiceBase):
     def consultarPago(ctx, folioPago):
         return almacen.consultar(folioPago)
 
+    @rpc(Unicode(min_occurs=1, nillable=False), _returns=Unicode)
+    def consultarPagoPorReferencia(ctx, referencia):
+        return almacen.consultar_referencia(referencia)
+
     @rpc(Unicode(min_occurs=1, nillable=False), _returns=Boolean)
     def reembolsarPago(ctx, folioPago):
         return almacen.reembolsar(folioPago)
@@ -127,6 +199,10 @@ class PagosService(ServiceBase):
     )
     def emitirFactura(ctx, folioPago, rfc, razonSocial):
         return almacen.facturar(folioPago, rfc, razonSocial)
+
+    @rpc(Unicode(min_occurs=1, nillable=False), _returns=Unicode)
+    def consultarFacturaPorPago(ctx, folioPago):
+        return almacen.consultar_factura(folioPago)
 
 
 application = Application(

@@ -18,15 +18,20 @@ import mx.hotelcolibri.api.models.Huesped;
 import mx.hotelcolibri.api.models.Reserva;
 import mx.hotelcolibri.api.models.TipoHabitacion;
 import mx.hotelcolibri.api.services.ReservaService;
+import mx.hotelcolibri.api.services.PagoService;
+import mx.hotelcolibri.api.clients.PagosSoapClient;
+import mx.hotelcolibri.api.dto.PagarRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpStatus;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.*;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE, properties = {
         "spring.datasource.url=jdbc:h2:mem:reservas;MODE=MySQL;DB_CLOSE_DELAY=-1",
@@ -41,6 +46,8 @@ class ReservaRepositoryIntegrationTest {
     @Autowired private HuespedRepository huespedes;
     @Autowired private HabitacionRepository habitaciones;
     @Autowired private ReservaService service;
+    @Autowired private PagoService pagosService;
+    @MockitoBean private PagosSoapClient pagosSoapClient;
 
     @BeforeEach
     void limpiar() {
@@ -63,6 +70,20 @@ class ReservaRepositoryIntegrationTest {
                 inicio.plusDays(4), EstadoReserva.CANCELADA));
         assertFalse(reservas.existeTraslape(habitacion.getId(), inicio.plusDays(5),
                 inicio.plusDays(6), EstadoReserva.CANCELADA));
+    }
+
+    @Test
+    void disponibilidadRespetaFechasYCapacidad() {
+        Habitacion habitacion = guardarHabitacion();
+        Huesped huesped = guardarHuesped();
+        LocalDate entrada = LocalDate.of(2027, 1, 10);
+        guardarReserva(habitacion, huesped, entrada, entrada.plusDays(3), EstadoReserva.PENDIENTE);
+        assertTrue(reservas.encontrarHabitacionesDisponibles(entrada.plusDays(1),
+                entrada.plusDays(2), 2, EstadoReserva.CANCELADA).isEmpty());
+        assertEquals(1, reservas.encontrarHabitacionesDisponibles(entrada.plusDays(3),
+                entrada.plusDays(4), 2, EstadoReserva.CANCELADA).size());
+        assertTrue(reservas.encontrarHabitacionesDisponibles(entrada.plusDays(3),
+                entrada.plusDays(4), 3, EstadoReserva.CANCELADA).isEmpty());
     }
 
     @Test
@@ -92,6 +113,41 @@ class ReservaRepositoryIntegrationTest {
             inicio.countDown();
             executor.shutdownNow();
         }
+    }
+
+    @Test
+    void dosPeticionesDePagoSoloAutorizanUnaVez() throws Exception {
+        Habitacion habitacion = guardarHabitacion();
+        Huesped huesped = guardarHuesped();
+        LocalDate entrada = LocalDate.now().plusDays(20);
+        guardarReserva(habitacion, huesped, entrada, entrada.plusDays(3), EstadoReserva.PENDIENTE);
+        Long id = reservas.findAll().get(0).getId();
+        when(pagosSoapClient.autorizar("RES-" + id, new BigDecimal("5400.00"), "MXN", "tok_aprobada"))
+                .thenReturn("PAG-000001");
+        CountDownLatch preparados = new CountDownLatch(2);
+        CountDownLatch inicio = new CountDownLatch(1);
+        var executor = Executors.newFixedThreadPool(2);
+        try {
+            var primera = executor.submit(() -> intentarPagar(id, preparados, inicio));
+            var segunda = executor.submit(() -> intentarPagar(id, preparados, inicio));
+            assertTrue(preparados.await(5, TimeUnit.SECONDS));
+            inicio.countDown();
+            assertEquals("PAG-000001", primera.get(10, TimeUnit.SECONDS));
+            assertEquals("PAG-000001", segunda.get(10, TimeUnit.SECONDS));
+            assertEquals(EstadoReserva.CONFIRMADA, reservas.findById(id).orElseThrow().getEstado());
+            verify(pagosSoapClient, times(1)).autorizar("RES-" + id,
+                    new BigDecimal("5400.00"), "MXN", "tok_aprobada");
+        } finally {
+            inicio.countDown();
+            executor.shutdownNow();
+        }
+    }
+
+    private String intentarPagar(Long id, CountDownLatch preparados,
+            CountDownLatch inicio) throws InterruptedException {
+        preparados.countDown();
+        inicio.await();
+        return pagosService.pagar(id, new PagarRequest("tok_aprobada")).folioPago();
     }
 
     private Object intentarCrear(ReservaRequest request,

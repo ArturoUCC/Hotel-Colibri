@@ -1,6 +1,7 @@
 package mx.hotelcolibri.api.config;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.oxm.jaxb.Jaxb2Marshaller;
@@ -18,7 +19,7 @@ public class SoapClientConfig {
 
     @Bean
     public WebServiceTemplate divisasWebServiceTemplate(
-            Jaxb2Marshaller divisasMarshaller,
+            @Qualifier("divisasMarshaller") Jaxb2Marshaller divisasMarshaller,
             @Value("${hotel.divisas.url}") String divisasUrl) {
         WebServiceTemplate template = new WebServiceTemplate(divisasMarshaller);
         template.setDefaultUri(divisasUrl);

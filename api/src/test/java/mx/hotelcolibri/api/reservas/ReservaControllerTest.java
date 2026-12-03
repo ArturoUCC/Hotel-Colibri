@@ -2,6 +2,7 @@ package mx.hotelcolibri.api.reservas;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import mx.hotelcolibri.api.controllers.DisponibilidadController;
 
 import mx.hotelcolibri.api.controllers.HuespedController;
 import mx.hotelcolibri.api.controllers.ReservaController;
@@ -43,7 +44,7 @@ class ReservaControllerTest {
         LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
         validator.afterPropertiesSet();
         mvc = MockMvcBuilders.standaloneSetup(new ReservaController(reservas),
-                        new HuespedController(huespedes))
+                        new HuespedController(huespedes), new DisponibilidadController(reservas))
                 .setControllerAdvice(new ReservaRestExceptionHandler())
                 .setValidator(validator)
                 .build();
@@ -98,6 +99,12 @@ class ReservaControllerTest {
                         .content("{\"nombre\":\"Ana López\",\"correo\":\"ana@example.com\",\"telefono\":\"5551234567\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", "/api/v1/huespedes/7"));
+    }
+
+    @Test
+    void cotizacionExigeMoneda() throws Exception {
+        mvc.perform(get("/api/v1/reservas/12/cotizacion"))
+                .andExpect(status().isBadRequest());
     }
 
     private String solicitudValida() {

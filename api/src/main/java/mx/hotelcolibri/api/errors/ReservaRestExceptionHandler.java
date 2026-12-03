@@ -1,6 +1,8 @@
 package mx.hotelcolibri.api.errors;
 
 import jakarta.validation.ConstraintViolationException;
+import mx.hotelcolibri.api.controllers.DisponibilidadController;
+import mx.hotelcolibri.api.controllers.PagoController;
 import mx.hotelcolibri.api.controllers.HuespedController;
 import mx.hotelcolibri.api.controllers.ReservaController;
 import org.springframework.http.HttpStatus;
@@ -13,7 +15,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @RestControllerAdvice(assignableTypes = {
-        ReservaController.class, HuespedController.class
+        ReservaController.class, HuespedController.class, DisponibilidadController.class,
+        PagoController.class
 })
 public class ReservaRestExceptionHandler {
 

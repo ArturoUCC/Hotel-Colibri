@@ -52,6 +52,11 @@
             <scope>test</scope>
         </dependency>
         <dependency>
+            <groupId>org.springframework.ws</groupId>
+            <artifactId>spring-ws-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>com.h2database</groupId>
             <artifactId>h2</artifactId>
             <scope>test</scope>
@@ -70,19 +75,30 @@
                 <version>4.0.16</version>
                 <executions>
                     <execution>
+                        <id>divisas</id>
                         <goals>
                             <goal>generate</goal>
                         </goals>
+                        <configuration>
+                            <schemaLanguage>WSDL</schemaLanguage>
+                            <schemaDirectory>${project.basedir}/src/main/resources/wsdl</schemaDirectory>
+                            <schemaIncludes><include>divisas.wsdl</include></schemaIncludes>
+                            <generatePackage>mx.hotelcolibri.api.wsdl.divisas</generatePackage>
+                            <generateDirectory>${project.build.directory}/generated-sources/xjc-divisas</generateDirectory>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>pagos</id>
+                        <goals><goal>generate</goal></goals>
+                        <configuration>
+                            <schemaLanguage>WSDL</schemaLanguage>
+                            <schemaDirectory>${project.basedir}/src/main/resources/wsdl</schemaDirectory>
+                            <schemaIncludes><include>pagos.wsdl</include></schemaIncludes>
+                            <generatePackage>mx.hotelcolibri.api.wsdl.pagos</generatePackage>
+                            <generateDirectory>${project.build.directory}/generated-sources/xjc-pagos</generateDirectory>
+                        </configuration>
                     </execution>
                 </executions>
-                <configuration>
-                    <schemaLanguage>WSDL</schemaLanguage>
-                    <schemaDirectory>${project.basedir}/src/main/resources/wsdl</schemaDirectory>
-                    <schemaIncludes>
-                        <include>divisas.wsdl</include>
-                    </schemaIncludes>
-                    <generatePackage>mx.hotelcolibri.api.wsdl.divisas</generatePackage>
-                </configuration>
             </plugin>
         </plugins>
     </build>

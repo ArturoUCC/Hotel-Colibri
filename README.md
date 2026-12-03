@@ -1,5 +1,11 @@
 # Hotel Colibrí
 
+La documentación de arquitectura, contratos, reglas y demostración está en
+`docs/Proyecto_Final_SOAP_REST.md`. La colección actual es
+`Hotel_Colibri_Final.postman_collection.json` (14 carpetas, 56 peticiones).
+Sus ejemplos son ilustrativos; las operaciones de escritura no se ejecutaron
+contra MySQL real durante esta actualización.
+
 ## Habitaciones
 
 | Método | Ruta | Acción |
@@ -30,10 +36,10 @@ Los errores de validación usan HTTP 400, una habitación inexistente usa 404 y 
 Los scripts `api/src/main/resources/db/schema_habitaciones.sql` y
 `api/src/main/resources/db/seed_habitaciones.sql` se ejecutan manualmente, en ese orden.
 
-## Huéspedes y reservas del prototipo
+## Huéspedes y reservas
 
-El alcance actualizado y las instrucciones de prueba están en
-[`docs/Estado_Prototipo_40_50.md`](docs/Estado_Prototipo_40_50.md).
+El documento `docs/Estado_Prototipo_40_50.md` describe el avance histórico reducido;
+las rutas actuales se enumeran aquí.
 
 Los scripts nuevos se revisan y ejecutan manualmente en este orden, después de crear
 la tabla `habitacion`:
@@ -48,8 +54,16 @@ la tabla `habitacion`:
 | POST | `/api/v1/reservas` | Crear reserva (201 y `Location`) |
 | GET | `/api/v1/reservas` | Listar reservas |
 | GET | `/api/v1/reservas/{id}` | Consultar reserva |
+| GET | `/api/v1/habitaciones/disponibles?entrada=2027-01-10&salida=2027-01-13&huespedes=2` | Consultar disponibilidad |
+| GET | `/api/v1/reservas/{id}/cotizacion?moneda=USD` | Cotizar total mediante SOAP Divisas |
 | GET | `/api/v1/divisas` | Listar monedas desde SOAP Divisas |
 | GET | `/api/v1/divisas/convertir?monto=5400&origen=MXN&destino=USD` | Convertir monto mediante SOAP Divisas |
+| POST | `/api/v1/reservas/{id}/pago` | Autorizar pago simulado y confirmar reserva |
+| GET | `/api/v1/reservas/{id}/pago` | Consultar pago |
+| POST | `/api/v1/reservas/{id}/cancelacion` | Cancelar; reembolsar si había pago |
+| POST | `/api/v1/reservas/{id}/check-in` | Pasar a EN_CURSO |
+| POST | `/api/v1/reservas/{id}/check-out` | Pasar a FINALIZADA |
+| POST | `/api/v1/reservas/{id}/factura` | Emitir comprobante simulado |
 
 Registrar un huésped (`POST /api/v1/huespedes`):
 
@@ -83,9 +97,25 @@ evitar duplicaciones por solicitudes simultáneas.
 
 Los errores previstos usan `ProblemDetail`: 400 para datos o moneda inválidos, 404 para IDs
 inexistentes, 409 para fechas ocupadas y 422 para capacidad excedida o habitación
-inactiva. Un SOAP Fault desconocido devuelve 502. La búsqueda avanzada de
-disponibilidad y la cotización de una reserva se retiraron temporalmente. Este
-avance no incluye operaciones REST de pago, facturación ni cancelación de reservas.
+inactiva. Un SOAP Fault desconocido devuelve 502.
+
+El pago acepta **solo MXN** y un token académico: `{"tokenPrueba":"tok_aprobada"}`.
+Los otros tokens de simulación son `tok_rechazada` y `tok_fondos_insuficientes`.
+La reserva pasa de PENDIENTE a CONFIRMADA cuando Pagos SOAP aprueba. El servicio
+usa la referencia estable `RES-{id}` para recuperar un folio si SOAP autorizó
+pero MySQL falló antes de confirmar la transacción. Una reserva confirmada puede
+cancelarse con reembolso; check-in exige fecha dentro de la estancia y check-out
+exige EN_CURSO. Para facturar enviar
+`{"rfc":"XAXX010101000","razonSocial":"Cliente de prueba"}`. El folio es
+un comprobante **simulado**, no una factura fiscal del SAT.
+
+Antes de iniciar Java sobre la base actual, revisar y ejecutar manualmente
+`api/src/main/resources/db/migrate_final_reserva.sql`. No se ejecutó en MySQL.
+El SOAP Pagos conserva datos en `soap/pagos.sqlite3`, archivo local ignorado por Git.
+La garantía de idempotencia cubre reintentos y concurrencia dentro de la instancia
+de demostración; no se ha probado despliegue de varias instancias Python ni fallo
+de disco durante la escritura. La integración HTTP completa con MySQL real y ambos
+servidores SOAP aún requiere una prueba de extremo a extremo.
 
 ## Servicio SOAP de Pagos y Facturación simulados
 
@@ -103,6 +133,8 @@ soap\venv\Scripts\python.exe soap\pagos_service.py
 | `consultarPago` | `folioPago` | `APROBADO` o `REEMBOLSADO` |
 | `reembolsarPago` | `folioPago` | Booleano `true` |
 | `emitirFactura` | `folioPago`, `rfc`, `razonSocial` | Folio `FAC-000001` |
+| `consultarPagoPorReferencia` | `referencia` | Folio previo para recuperación |
+| `consultarFacturaPorPago` | `folioPago` | Folio de factura previo |
 
 Ejemplo con el cliente Zeep del entorno virtual, después de iniciar el servicio:
 
@@ -140,6 +172,9 @@ errores respectivos son `Client.PagoNoFacturable`, `Client.RfcInvalido` y
 `Client.FacturaDuplicada`. Una referencia o razón social vacía también se
 rechaza. El servicio no guarda ni imprime tokens ni datos de tarjetas.
 
-**Los pagos y facturas se almacenan solo en memoria y se pierden al reiniciar
-este servidor.** No se usan tablas MySQL ni existe todavía cliente Java o
-endpoint REST para este servicio.
+El servicio SOAP de Pagos conserva pagos y facturas en `soap/pagos.sqlite3`
+(o en la ruta indicada por `HOTEL_PAGOS_DB`). El cliente Java y los endpoints
+REST de pago, consulta, cancelación con reembolso y factura están implementados.
+La base SQLite no participa en la transacción MySQL; las referencias de reserva
+permiten consultar y reconciliar una autorización si falla el guardado en MySQL.
+La prueba de integración en vivo con MySQL y ambos servicios SOAP sigue pendiente.

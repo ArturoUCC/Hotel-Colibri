@@ -35,3 +35,7 @@ secrets.*
 application-local.properties
 application-local.yml
 application-local.yaml
+soap/*.sqlite3
+soap/*.sqlite3-journal
+soap/*.sqlite3-wal
+soap/*.sqlite3-shm

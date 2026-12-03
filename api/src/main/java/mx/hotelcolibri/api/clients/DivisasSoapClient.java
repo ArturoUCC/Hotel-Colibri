@@ -13,6 +13,7 @@ import mx.hotelcolibri.api.wsdl.divisas.ObtenerTipoCambio;
 import mx.hotelcolibri.api.wsdl.divisas.ObtenerTipoCambioResponse;
 import mx.hotelcolibri.api.wsdl.divisas.StringArray;
 import org.springframework.stereotype.Component;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.ws.client.core.WebServiceTemplate;
 import org.springframework.ws.soap.client.core.SoapActionCallback;
 
@@ -22,7 +23,7 @@ public class DivisasSoapClient {
     private final WebServiceTemplate template;
     private final ObjectFactory factory = new ObjectFactory();
 
-    public DivisasSoapClient(WebServiceTemplate divisasWebServiceTemplate) {
+    public DivisasSoapClient(@Qualifier("divisasWebServiceTemplate") WebServiceTemplate divisasWebServiceTemplate) {
         this.template = divisasWebServiceTemplate;
     }
 

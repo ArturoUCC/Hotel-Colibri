@@ -59,8 +59,11 @@ public class Reserva {
     @Column(name = "total_mxn", precision = 12, scale = 2, nullable = false)
     private BigDecimal totalMxn;
 
-    @Column(name = "folio_pago", length = 100)
+    @Column(name = "folio_pago", length = 100, unique = true)
     private String folioPago;
+
+    @Column(name = "referencia_pago", length = 100, unique = true)
+    private String referenciaPago;
 
     @Column(name = "moneda_pagada", length = 3)
     private String monedaPagada;
@@ -68,7 +71,7 @@ public class Reserva {
     @Column(name = "monto_pagado", precision = 12, scale = 2)
     private BigDecimal montoPagado;
 
-    @Column(name = "folio_factura", length = 100)
+    @Column(name = "folio_factura", length = 100, unique = true)
     private String folioFactura;
 
     public Long getId() { return id; }
@@ -88,6 +91,8 @@ public class Reserva {
     public void setTotalMxn(BigDecimal totalMxn) { this.totalMxn = totalMxn; }
     public String getFolioPago() { return folioPago; }
     public void setFolioPago(String folioPago) { this.folioPago = folioPago; }
+    public String getReferenciaPago() { return referenciaPago; }
+    public void setReferenciaPago(String referenciaPago) { this.referenciaPago = referenciaPago; }
     public String getMonedaPagada() { return monedaPagada; }
     public void setMonedaPagada(String monedaPagada) { this.monedaPagada = monedaPagada; }
     public BigDecimal getMontoPagado() { return montoPagado; }

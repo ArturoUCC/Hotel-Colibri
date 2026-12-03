@@ -7,9 +7,18 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.ws.soap.client.SoapFaultClientException;
+import org.springframework.ws.client.WebServiceClientException;
 
 @RestControllerAdvice
 public class SoapFaultExceptionHandler {
+
+    @ExceptionHandler(WebServiceClientException.class)
+    public ProblemDetail handleSoapUnavailable() {
+        ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.SERVICE_UNAVAILABLE);
+        problem.setTitle("Servicio SOAP no disponible");
+        problem.setDetail("No se pudo contactar el servicio SOAP. Intente de nuevo más tarde.");
+        return problem;
+    }
 
     @ExceptionHandler(SoapFaultClientException.class)
     public ProblemDetail handleSoapFault(SoapFaultClientException exception) {
